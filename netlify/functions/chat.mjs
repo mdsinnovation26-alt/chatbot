@@ -9,6 +9,34 @@ const MAX_MESSAGE_CHARS = 1500;
 const MAX_TOOL_ROUNDS = 6;
 
 const anthropic = new Anthropic(); // legge ANTHROPIC_API_KEY dalle variabili d'ambiente
+let useFallbacks = true;
+
+// Chiama Claude. Se l'account non supporta i modelli di riserva, riprova senza.
+async function callClaude(params) {
+  const extra = useFallbacks ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {};
+  try {
+    return await anthropic.beta.messages.create({ ...params, ...extra });
+  } catch (err) {
+    if (useFallbacks && err instanceof Anthropic.BadRequestError && /fallback/i.test(err.message)) {
+      console.warn("Modelli di riserva non disponibili per questo account, li disattivo:", err.message);
+      useFallbacks = false;
+      return anthropic.beta.messages.create(params);
+    }
+    throw err;
+  }
+}
+
+// Traduce gli errori dell'API Claude in una causa leggibile nei log di Netlify.
+function explainError(err) {
+  if (!process.env.ANTHROPIC_API_KEY) return "ANTHROPIC_API_KEY non impostata su Netlify (o impostata dopo l'ultimo deploy).";
+  if (err instanceof Anthropic.AuthenticationError) return "Chiave ANTHROPIC_API_KEY non valida: ricopiala da platform.claude.com e rifai il deploy.";
+  if (err instanceof Anthropic.PermissionDeniedError) return "La chiave non ha accesso a questo modello o a questa funzione.";
+  if (err instanceof Anthropic.NotFoundError) return `Modello non trovato: ${MODEL}. Controlla la variabile CLAUDE_MODEL.`;
+  if (err instanceof Anthropic.RateLimitError) return "Troppe richieste (limite dell'account Anthropic).";
+  if (err instanceof Anthropic.BadRequestError && /credit/i.test(err.message)) return "Credito Anthropic esaurito: ricarica in platform.claude.com > Billing.";
+  if (err instanceof Anthropic.APIConnectionError) return "Impossibile raggiungere l'API Anthropic.";
+  return "Errore imprevisto.";
+}
 
 function cors(origin, client) {
   const allowed = client?.allowedOrigins ?? [];
@@ -66,16 +94,13 @@ export default async (req) => {
 
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-      const response = await anthropic.beta.messages.create({
+      const response = await callClaude({
         model: MODEL,
         max_tokens: 16000,
         system,
         tools,
         messages,
         output_config: { effort: "low" }, // chat semplice: risposte rapide ed economiche
-        // Se il modello rifiuta una richiesta, l'API riprova da sola con un modello di riserva.
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
       });
 
       if (response.stop_reason === "refusal") {
@@ -120,9 +145,10 @@ export default async (req) => {
     }
     return json({ reply: "Scusa, non sono riuscito a completare la richiesta. Puoi riprovare?" }, 200, headers);
   } catch (err) {
-    console.error("Errore Claude API", err);
+    const cause = explainError(err);
+    console.error(`Errore Claude API: ${cause}`, err?.status ?? "", err?.message ?? err);
     const status = err instanceof Anthropic.RateLimitError ? 429 : 502;
-    return json({ error: "Servizio temporaneamente non disponibile, riprova tra poco." }, status, headers);
+    return json({ error: "Servizio temporaneamente non disponibile, riprova tra poco.", cause }, status, headers);
   }
 };
 

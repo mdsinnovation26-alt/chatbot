@@ -50,3 +50,14 @@ test("ciclo completo: Claude chiede la disponibilità, poi risponde", async () =
     mockFetch = null;
   }
 });
+
+test("errore di autenticazione spiegato in chiaro", async () => {
+  mockFetch = async () => new Response(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }), { status: 401, headers: { "content-type": "application/json" } });
+  try {
+    const r = await post({ clientId: "demo", messages: [{ role: "user", content: "ciao" }] });
+    assert.equal(r.status, 502);
+    assert.match((await r.json()).cause, /non valida/);
+  } finally {
+    mockFetch = null;
+  }
+});
