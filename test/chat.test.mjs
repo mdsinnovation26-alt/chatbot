@@ -50,3 +50,27 @@ test("ciclo completo: Claude chiede la disponibilità, poi risponde", async () =
     mockFetch = null;
   }
 });
+
+test("errore di autenticazione spiegato in chiaro", async () => {
+  mockFetch = async () => new Response(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }), { status: 401, headers: { "content-type": "application/json" } });
+  try {
+    const r = await post({ clientId: "demo", messages: [{ role: "user", content: "ciao" }] });
+    assert.equal(r.status, 502);
+    assert.match((await r.json()).cause, /non valida/);
+  } finally {
+    mockFetch = null;
+  }
+});
+
+test("chiave con caratteri non validi spiegata in chiaro", async () => {
+  const old = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "sk-ant-api03-abcЗdef";
+  mockFetch = async () => { throw new TypeError("Cannot convert argument to a ByteString"); };
+  try {
+    const r = await post({ clientId: "demo", messages: [{ role: "user", content: "ciao" }] });
+    assert.match((await r.json()).cause, /caratteri non validi/);
+  } finally {
+    mockFetch = null;
+    process.env.ANTHROPIC_API_KEY = old;
+  }
+});

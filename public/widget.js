@@ -116,7 +116,7 @@
       .then(function (r) { return r.json(); })
       .then(function (data) {
         typing.remove();
-        var reply = data.reply || data.error || "Errore imprevisto, riprova.";
+        var reply = data.reply || ((data.error || "Errore imprevisto, riprova.") + (data.cause ? "\n(Dettaglio tecnico: " + data.cause + ")" : ""));
         if (data.reply) { history.push({ role: "assistant", content: reply }); save(); }
         else { history.pop(); save(); }
         add("assistant", reply);
