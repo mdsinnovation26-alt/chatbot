@@ -68,7 +68,10 @@ test("chiave con caratteri non validi spiegata in chiaro", async () => {
   mockFetch = async () => { throw new TypeError("Cannot convert argument to a ByteString"); };
   try {
     const r = await post({ clientId: "demo", messages: [{ role: "user", content: "ciao" }] });
-    assert.match((await r.json()).cause, /caratteri non validi/);
+    const cause = (await r.json()).cause;
+    assert.match(cause, /caratteri non validi/);
+    assert.match(cause, /posizione 17: U\+0417 "З"/);
+    assert.doesNotMatch(cause, /abc/);
   } finally {
     mockFetch = null;
     process.env.ANTHROPIC_API_KEY = old;

@@ -30,8 +30,15 @@ async function callClaude(params) {
 // Traduce gli errori dell'API Claude in una causa leggibile nei log di Netlify.
 function explainError(err) {
   if (!process.env.ANTHROPIC_API_KEY) return "ANTHROPIC_API_KEY non impostata su Netlify (o impostata dopo l'ultimo deploy).";
-  if (/[^\x21-\x7e]/.test(process.env.ANTHROPIC_API_KEY.trim())) {
-    return "La chiave ANTHROPIC_API_KEY contiene caratteri non validi (lettere accentate o di altri alfabeti, spazi): ricopiala da platform.claude.com e rifai il deploy.";
+  const key = process.env.ANTHROPIC_API_KEY.trim();
+  const bad = [...key].map((ch, i) => ({ ch, i })).filter(({ ch }) => !/[\x21-\x7e]/.test(ch));
+  if (bad.length) {
+    // Diagnostica sicura: mai la chiave, solo lunghezza, inizio corretto e posizione/codice dei caratteri sbagliati.
+    const where = bad
+      .slice(0, 5)
+      .map(({ ch, i }) => `posizione ${i + 1}: U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}${/\p{L}/u.test(ch) ? ` "${ch}"` : ""}`)
+      .join(", ");
+    return `La chiave ANTHROPIC_API_KEY contiene ${bad.length} caratteri non validi (${where}). Lunghezza ${key.length}, inizia con "sk-ant-": ${key.startsWith("sk-ant-") ? "sì" : "no"}. Ricopiala da platform.claude.com e rifai il deploy.`;
   }
   if (err instanceof Anthropic.AuthenticationError) return "Chiave ANTHROPIC_API_KEY non valida: ricopiala da platform.claude.com e rifai il deploy.";
   if (err instanceof Anthropic.PermissionDeniedError) return "La chiave non ha accesso a questo modello o a questa funzione.";

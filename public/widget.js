@@ -22,6 +22,7 @@
   var welcome = script.dataset.welcome || "Ciao! Posso aiutarti a prenotare un appuntamento. Per quale servizio e quale giorno?";
   var offset = parseInt(script.dataset.offset || "20", 10);
   var storeKey = "mds-chat-" + clientId;
+  // Il "Dettaglio tecnico" degli errori si vede solo sulla pagina di prova del chatbot, mai sui siti dei clienti.
 
   function init() {
   var history = [];
@@ -116,7 +117,7 @@
       .then(function (r) { return r.json(); })
       .then(function (data) {
         typing.remove();
-        var reply = data.reply || ((data.error || "Errore imprevisto, riprova.") + (data.cause ? "\n(Dettaglio tecnico: " + data.cause + ")" : ""));
+        var reply = data.reply || ((data.error || "Errore imprevisto, riprova.") + (data.cause && location.origin === base ? "\n(Dettaglio tecnico: " + data.cause + ")" : ""));
         if (data.reply) { history.push({ role: "assistant", content: reply }); save(); }
         else { history.pop(); save(); }
         add("assistant", reply);
