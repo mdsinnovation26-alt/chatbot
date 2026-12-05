@@ -70,7 +70,7 @@ test("chiave con caratteri non validi spiegata in chiaro", async () => {
     const r = await post({ clientId: "demo", messages: [{ role: "user", content: "ciao" }] });
     const cause = (await r.json()).cause;
     assert.match(cause, /caratteri non validi/);
-    assert.match(cause, /posizione 17: U+0417 "З"/);
+    assert.match(cause, /posizione 17: U\+0417 "З"/);
     assert.doesNotMatch(cause, /abc/);
   } finally {
     mockFetch = null;
