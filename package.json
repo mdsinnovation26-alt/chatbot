@@ -1,0 +1,17 @@
+{
+  "name": "mds-chatbot-prenotazioni",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Chatbot per prenotare appuntamenti su Google Calendar, da incorporare nei siti dei clienti.",
+  "scripts": {
+    "dev": "netlify dev",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "google-auth-library": "^10.0.0",
+    "luxon": "^3.7.2"
+  }
+}
