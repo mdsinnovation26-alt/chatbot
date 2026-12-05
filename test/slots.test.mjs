@@ -1,0 +1,55 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DateTime } from "luxon";
+import demo from "../config/clients/demo.mjs";
+import { freeSlots, isSlotBookable } from "../lib/slots.mjs";
+import { runTool } from "../lib/tools.mjs";
+
+const zone = demo.timezone;
+// Lunedì 7 dicembre 2026, ore 08:00
+const now = DateTime.fromISO("2026-12-07T08:00", { zone });
+
+test("calcola gli orari liberi di un lunedì", () => {
+  const { slots } = freeSlots({ client: demo, date: "2026-12-07", durationMinutes: 30, busy: [], now });
+  assert.equal(slots[0], "10:00"); // preavviso minimo di 2 ore
+  assert.ok(slots.includes("12:30"));
+  assert.ok(!slots.includes("12:45")); // finirebbe dopo le 13:00
+  assert.ok(slots.includes("14:30"));
+  assert.equal(slots.at(-1), "18:00");
+});
+
+test("esclude gli orari occupati", () => {
+  const busy = [{ start: "2026-12-08T10:00:00+01:00", end: "2026-12-08T11:00:00+01:00" }];
+  const { slots } = freeSlots({ client: demo, date: "2026-12-08", durationMinutes: 30, busy, now });
+  assert.ok(slots.includes("09:30"));
+  assert.ok(!slots.includes("09:45"));
+  assert.ok(!slots.includes("10:30"));
+  assert.ok(slots.includes("11:00"));
+});
+
+test("weekend e festivi chiusi, passato rifiutato", () => {
+  assert.deepEqual(freeSlots({ client: demo, date: "2026-12-12", durationMinutes: 30, busy: [], now }).slots, []);
+  assert.deepEqual(freeSlots({ client: demo, date: "2026-12-25", durationMinutes: 30, busy: [], now }).slots, []);
+  assert.ok(freeSlots({ client: demo, date: "2026-12-01", durationMinutes: 30, busy: [], now }).error);
+});
+
+test("isSlotBookable", () => {
+  assert.equal(isSlotBookable({ client: demo, start: "2026-12-08T09:00", durationMinutes: 30, busy: [], now }), true);
+  assert.equal(isSlotBookable({ client: demo, start: "2026-12-08T13:00", durationMinutes: 30, busy: [], now }), false);
+});
+
+test("prenotazione nel calendario demo e doppia prenotazione bloccata", async () => {
+  delete process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
+  const date = DateTime.now().setZone(zone).plus({ days: 7 });
+  let d = date;
+  while (d.weekday > 5) d = d.plus({ days: 1 });
+  const start = `${d.toISODate()}T10:00`;
+  const input = { service_id: "consulenza", start, customer_name: "Mario Rossi", customer_phone: "3331234567", notes: "" };
+  const first = await runTool(demo, "create_appointment", input);
+  assert.equal(first.ok, true);
+  const second = await runTool(demo, "create_appointment", input);
+  assert.ok(second.error);
+  const avail = await runTool(demo, "check_availability", { date: d.toISODate(), service_id: "consulenza" });
+  assert.ok(!avail.slots.includes("10:00"));
+  assert.ok(avail.slots.includes("10:30"));
+});
