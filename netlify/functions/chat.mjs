@@ -8,7 +8,8 @@ const MAX_HISTORY = 30;        // messaggi massimi accettati dal browser
 const MAX_MESSAGE_CHARS = 1500;
 const MAX_TOOL_ROUNDS = 6;
 
-const anthropic = new Anthropic(); // legge ANTHROPIC_API_KEY dalle variabili d'ambiente
+// Chiave letta dalle variabili d'ambiente di Netlify; togliamo spazi e a capo copiati per sbaglio.
+const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY?.trim() });
 let useFallbacks = true;
 
 // Chiama Claude. Se l'account non supporta i modelli di riserva, riprova senza.
@@ -29,6 +30,9 @@ async function callClaude(params) {
 // Traduce gli errori dell'API Claude in una causa leggibile nei log di Netlify.
 function explainError(err) {
   if (!process.env.ANTHROPIC_API_KEY) return "ANTHROPIC_API_KEY non impostata su Netlify (o impostata dopo l'ultimo deploy).";
+  if (/[^\x21-\x7e]/.test(process.env.ANTHROPIC_API_KEY.trim())) {
+    return "La chiave ANTHROPIC_API_KEY contiene caratteri non validi (lettere accentate o di altri alfabeti, spazi): ricopiala da platform.claude.com e rifai il deploy.";
+  }
   if (err instanceof Anthropic.AuthenticationError) return "Chiave ANTHROPIC_API_KEY non valida: ricopiala da platform.claude.com e rifai il deploy.";
   if (err instanceof Anthropic.PermissionDeniedError) return "La chiave non ha accesso a questo modello o a questa funzione.";
   if (err instanceof Anthropic.NotFoundError) return `Modello non trovato: ${MODEL}. Controlla la variabile CLAUDE_MODEL.`;
