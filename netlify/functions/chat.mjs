@@ -35,7 +35,11 @@ function explainError(err) {
   if (err instanceof Anthropic.RateLimitError) return "Troppe richieste (limite dell'account Anthropic).";
   if (err instanceof Anthropic.BadRequestError && /credit/i.test(err.message)) return "Credito Anthropic esaurito: ricarica in platform.claude.com > Billing.";
   if (err instanceof Anthropic.APIConnectionError) return "Impossibile raggiungere l'API Anthropic.";
-  return "Errore imprevisto.";
+  // Altri errori: mostriamo codice e messaggio dell'API (non contengono la chiave).
+  const detail = err instanceof Anthropic.APIError
+    ? `${err.status ?? ""} ${err.error?.error?.type ?? ""}: ${err.error?.error?.message ?? err.message}`
+    : `${err?.name ?? "Error"}: ${err?.message ?? err}`;
+  return `Errore imprevisto (${detail.trim().slice(0, 300)})`;
 }
 
 function cors(origin, client) {
