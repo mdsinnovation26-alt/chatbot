@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { getClient } from "../../config/clients/index.mjs";
 import { systemPrompt, nowNote } from "../../lib/prompt.mjs";
 import { tools, runTool } from "../../lib/tools.mjs";
+import { explainCalendarError } from "../../lib/calendar.mjs";
 
 const MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
 const MAX_HISTORY = 30;        // messaggi massimi accettati dal browser
@@ -30,8 +31,15 @@ async function callClaude(params) {
 // Traduce gli errori dell'API Claude in una causa leggibile nei log di Netlify.
 function explainError(err) {
   if (!process.env.ANTHROPIC_API_KEY) return "ANTHROPIC_API_KEY non impostata su Netlify (o impostata dopo l'ultimo deploy).";
-  if (/[^\x21-\x7e]/.test(process.env.ANTHROPIC_API_KEY.trim())) {
-    return "La chiave ANTHROPIC_API_KEY contiene caratteri non validi (lettere accentate o di altri alfabeti, spazi): ricopiala da platform.claude.com e rifai il deploy.";
+  const key = process.env.ANTHROPIC_API_KEY.trim();
+  const bad = [...key].map((ch, i) => ({ ch, i })).filter(({ ch }) => !/[\x21-\x7e]/.test(ch));
+  if (bad.length) {
+    // Diagnostica sicura: mai la chiave, solo lunghezza, inizio corretto e posizione/codice dei caratteri sbagliati.
+    const where = bad
+      .slice(0, 5)
+      .map(({ ch, i }) => `posizione ${i + 1}: U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}${/\p{L}/u.test(ch) ? ` "${ch}"` : ""}`)
+      .join(", ");
+    return `La chiave ANTHROPIC_API_KEY contiene ${bad.length} caratteri non validi (${where}). Lunghezza ${key.length}, inizia con "sk-ant-": ${key.startsWith("sk-ant-") ? "sì" : "no"}. Ricopiala da platform.claude.com e rifai il deploy.`;
   }
   if (err instanceof Anthropic.AuthenticationError) return "Chiave ANTHROPIC_API_KEY non valida: ricopiala da platform.claude.com e rifai il deploy.";
   if (err instanceof Anthropic.PermissionDeniedError) return "La chiave non ha accesso a questo modello o a questa funzione.";
@@ -100,6 +108,7 @@ export default async (req) => {
     { type: "text", text: nowNote(client) },
   ];
 
+  let toolCause; // causa dell'ultimo errore del calendario, per la pagina di prova
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       const response = await callClaude({
@@ -125,7 +134,8 @@ export default async (req) => {
           try {
             result = await runTool(client, block.name, block.input);
           } catch (err) {
-            console.error("Errore strumento", block.name, err);
+            toolCause = explainCalendarError(err);
+            console.error(`Errore calendario (${block.name}): ${toolCause}`, err?.message ?? err);
             result = { error: "Il calendario non risponde in questo momento. Scusati e suggerisci di riprovare più tardi o di scrivere su WhatsApp." };
           }
           results.push({
@@ -149,7 +159,7 @@ export default async (req) => {
       const booked = messages.some(
         (m) => Array.isArray(m.content) && m.content.some((b) => b.type === "tool_result" && b.content.includes('"ok":true')),
       );
-      return json({ reply: reply || "Scusa, puoi ripetere?", booked }, 200, headers);
+      return json({ reply: reply || "Scusa, puoi ripetere?", booked, ...(toolCause && { cause: toolCause }) }, 200, headers);
     }
     return json({ reply: "Scusa, non sono riuscito a completare la richiesta. Puoi riprovare?" }, 200, headers);
   } catch (err) {
