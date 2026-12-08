@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { getClient } from "../../config/clients/index.mjs";
 import { systemPrompt, nowNote } from "../../lib/prompt.mjs";
 import { tools, runTool } from "../../lib/tools.mjs";
+import { explainCalendarError } from "../../lib/calendar.mjs";
 
 const MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
 const MAX_HISTORY = 30;        // messaggi massimi accettati dal browser
@@ -107,6 +108,7 @@ export default async (req) => {
     { type: "text", text: nowNote(client) },
   ];
 
+  let toolCause; // causa dell'ultimo errore del calendario, per la pagina di prova
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       const response = await callClaude({
@@ -132,7 +134,8 @@ export default async (req) => {
           try {
             result = await runTool(client, block.name, block.input);
           } catch (err) {
-            console.error("Errore strumento", block.name, err);
+            toolCause = explainCalendarError(err);
+            console.error(`Errore calendario (${block.name}): ${toolCause}`, err?.message ?? err);
             result = { error: "Il calendario non risponde in questo momento. Scusati e suggerisci di riprovare più tardi o di scrivere su WhatsApp." };
           }
           results.push({
@@ -156,7 +159,7 @@ export default async (req) => {
       const booked = messages.some(
         (m) => Array.isArray(m.content) && m.content.some((b) => b.type === "tool_result" && b.content.includes('"ok":true')),
       );
-      return json({ reply: reply || "Scusa, puoi ripetere?", booked }, 200, headers);
+      return json({ reply: reply || "Scusa, puoi ripetere?", booked, ...(toolCause && { cause: toolCause }) }, 200, headers);
     }
     return json({ reply: "Scusa, non sono riuscito a completare la richiesta. Puoi riprovare?" }, 200, headers);
   } catch (err) {

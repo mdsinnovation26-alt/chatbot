@@ -53,3 +53,24 @@ test("prenotazione nel calendario demo e doppia prenotazione bloccata", async ()
   assert.ok(!avail.slots.includes("10:00"));
   assert.ok(avail.slots.includes("10:30"));
 });
+
+test("spiega gli errori di Google Calendar senza mostrare segreti", async () => {
+  const { explainCalendarError } = await import("../lib/calendar.mjs");
+  process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL = "bot@progetto.iam.gserviceaccount.com";
+  process.env.GOOGLE_PRIVATE_KEY = "-----BEGIN PRIVATE KEY-----\\nSEGRETO\\n-----END PRIVATE KEY-----\\n";
+  try {
+    const notShared = Object.assign(new Error("freeBusy: notFound"), { status: 404 });
+    assert.match(explainCalendarError(notShared), /Calendario non trovato/);
+    const disabled = { response: { status: 403, data: { error: { message: "Google Calendar API has not been used in project 123", errors: [{ reason: "accessNotConfigured" }] } } } };
+    assert.match(explainCalendarError(disabled), /non è abilitata/);
+    const badKey = new Error("error:1E08010C:DECODER routines::unsupported");
+    const cause = explainCalendarError(badKey);
+    assert.match(cause, /rifiuta le credenziali/);
+    assert.doesNotMatch(cause, /SEGRETO/);
+    process.env.GOOGLE_PRIVATE_KEY = "chiave sbagliata";
+    assert.match(explainCalendarError(badKey), /formato giusto/);
+  } finally {
+    delete process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
+    delete process.env.GOOGLE_PRIVATE_KEY;
+  }
+});

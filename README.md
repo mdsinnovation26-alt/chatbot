@@ -76,7 +76,10 @@ Apri l'indirizzo Netlify del passo 2: vedrai la pagina di prova con la bolla blu
 
 Il bot ti proporrà degli orari, ti chiederà nome e telefono, farà un riepilogo e, dopo il tuo "sì", confermerà la prenotazione. Finché non fai i passi 4-5 il calendario è finto.
 
-Se qualcosa non va: Netlify > il progetto > **Logs > Functions > chat** mostra gli errori.
+Se qualcosa non va:
+- apri `https://TUO-INDIRIZZO.netlify.app/api/health`: dice se le chiavi sono impostate bene e se il calendario risponde (non mostra mai i segreti);
+- sulla pagina di prova, sotto i messaggi di errore compare un "Dettaglio tecnico";
+- Netlify > il progetto > **Logs > Functions > chat** mostra gli errori completi.
 
 ### Passo 4 - Collegare Google Calendar (account di servizio)
 

@@ -77,3 +77,16 @@ test("chiave con caratteri non validi spiegata in chiaro", async () => {
     process.env.ANTHROPIC_API_KEY = old;
   }
 });
+
+test("la pagina di controllo non mostra segreti", async () => {
+  const old = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "sk-ant-SEGRETISSIMA";
+  try {
+    const { default: health } = await import("../netlify/functions/health.mjs");
+    const text = await (await health(new Request("http://localhost/api/health"))).text();
+    assert.match(text, /test_lettura/);
+    assert.doesNotMatch(text, /SEGRETISSIMA/);
+  } finally {
+    process.env.ANTHROPIC_API_KEY = old;
+  }
+});

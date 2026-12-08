@@ -118,7 +118,7 @@
       .then(function (data) {
         typing.remove();
         var reply = data.reply || ((data.error || "Errore imprevisto, riprova.") + (data.cause && location.origin === base ? "\n(Dettaglio tecnico: " + data.cause + ")" : ""));
-        if (data.reply) { history.push({ role: "assistant", content: reply }); save(); }
+        if (data.reply) { history.push({ role: "assistant", content: reply }); save(); if (data.cause && location.origin === base) reply += "\n(Dettaglio tecnico: " + data.cause + ")"; }
         else { history.pop(); save(); }
         add("assistant", reply);
       })
