@@ -74,3 +74,15 @@ test("spiega gli errori di Google Calendar senza mostrare segreti", async () => 
     delete process.env.GOOGLE_PRIVATE_KEY;
   }
 });
+
+test("accetta la chiave privata Google incollata in vari modi", async () => {
+  const crypto = await import("node:crypto");
+  const { privateKey, isPrivateKeyWellFormed } = await import("../lib/calendar.mjs");
+  const pem = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" });
+  const body = pem.split("\n").slice(1, -2).join("\n"); // senza righe BEGIN/END
+  for (const pasted of [pem, JSON.stringify(pem), JSON.stringify(pem).slice(1, -1), JSON.stringify({ private_key: pem }), body]) {
+    const key = privateKey(pasted);
+    assert.ok(isPrivateKeyWellFormed(key));
+    assert.doesNotThrow(() => crypto.createPrivateKey(key));
+  }
+});

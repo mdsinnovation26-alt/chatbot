@@ -3,7 +3,7 @@
 // Non mostra mai chiavi o segreti.
 import { DateTime } from "luxon";
 import { getClient } from "../../config/clients/index.mjs";
-import { calendarMode, getBusy, explainCalendarError, privateKey, serviceAccountEmail } from "../../lib/calendar.mjs";
+import { calendarMode, getBusy, explainCalendarError, privateKey, serviceAccountEmail, describePrivateKey, isPrivateKeyWellFormed } from "../../lib/calendar.mjs";
 
 export default async (req) => {
   const clientId = new URL(req.url).searchParams.get("client") || "demo";
@@ -22,8 +22,9 @@ export default async (req) => {
     calendario: {
       modalita: calendarMode() === "google" ? "Google Calendar" : "finto (mancano GOOGLE_SERVICE_ACCOUNT_EMAIL o GOOGLE_PRIVATE_KEY)",
       email_account_servizio_ok: serviceAccountEmail().endsWith(".iam.gserviceaccount.com"),
-      chiave_privata_formato_ok: key.startsWith("-----BEGIN PRIVATE KEY-----") && key.trimEnd().endsWith("-----END PRIVATE KEY-----"),
-      chiave_privata_righe: key ? key.split("\n").length : 0,
+      chiave_privata_come_incollata: describePrivateKey(),
+      chiave_privata_formato_ok: isPrivateKeyWellFormed(key),
+      chiave_privata_righe: key ? key.trim().split("\n").length : 0,
       id_calendario_impostato: Boolean(calendarId),
       id_calendario_tipo: !calendarId ? "-" : calendarId.endsWith("@group.calendar.google.com") ? "calendario secondario" : calendarId.includes("@") ? "calendario principale (email)" : "formato insolito",
     },
