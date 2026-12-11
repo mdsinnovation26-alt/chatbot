@@ -4,6 +4,8 @@ Un chatbot da mettere sul sito di una piccola attività (parrucchiere, studio, c
 
 Questa è la versione di **prova**: funziona da sola su Netlify e si aggiunge a qualunque sito con una riga di codice.
 
+**Novità: funziona anche su WhatsApp.** La guida per provarlo gratis con il numero di prova di Meta è in [WHATSAPP.md](WHATSAPP.md).
+
 ---
 
 ## Come funziona (in breve)
@@ -36,7 +38,11 @@ Le chiavi segrete (Anthropic e Google) stanno **solo** nelle variabili d'ambient
 |---|---|
 | `public/widget.js` | La bolla della chat da incorporare nei siti |
 | `public/index.html` | Pagina di prova |
-| `netlify/functions/chat.mjs` | Il "cervello": parla con Claude ed esegue gli strumenti |
+| `netlify/functions/chat.mjs` | Riceve i messaggi della chat del sito |
+| `lib/agent.mjs` | Il "cervello" comune a sito e WhatsApp: parla con Claude ed esegue gli strumenti |
+| `netlify/functions/whatsapp.mjs` | Webhook di WhatsApp: riceve i messaggi da Meta e risponde subito "ok" |
+| `netlify/functions/whatsapp-worker.mjs` | Funzione in background che fa rispondere Claude su WhatsApp |
+| `lib/whatsapp.mjs`, `lib/whatsapp-bot.mjs`, `lib/conversations.mjs` | Invio dei messaggi WhatsApp e memoria delle conversazioni |
 | `lib/tools.mjs` | I due strumenti (disponibilità e prenotazione) |
 | `lib/slots.mjs` | Calcolo degli orari liberi in base agli orari di apertura |
 | `lib/calendar.mjs` | Collegamento a Google Calendar (o calendario finto per i test) |
@@ -162,7 +168,7 @@ npm test                  # controlli automatici sul calcolo degli orari e sulla
 
 ## Limiti di questa versione di prova
 
-- **Niente promemoria/SMS**: l'evento viene creato nel calendario, ma il cliente finale non riceve conferme automatiche. Si può aggiungere (email, WhatsApp Business API).
+- **Niente promemoria/SMS**: l'evento viene creato nel calendario, ma il cliente finale non riceve conferme automatiche. Si può aggiungere (email, modelli WhatsApp).
 - **Niente cancellazioni o spostamenti** dalla chat: per ora si fanno a mano dal calendario.
 - **Calendario finto** senza credenziali Google: si azzera a ogni riavvio della funzione.
 - **Protezione dagli abusi** di base (lunghezza messaggi, domini autorizzati). Prima di metterlo su molti siti conviene aggiungere un limite di richieste per visitatore.

@@ -8,9 +8,12 @@
     "dev": "netlify dev",
     "test": "node --test test/*.test.mjs"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
+    "@netlify/blobs": "^11.1.13",
     "google-auth-library": "^10.0.0",
     "luxon": "^3.7.2"
   }

@@ -2,6 +2,7 @@
 // Dice se le variabili d'ambiente sono impostate bene e se il calendario risponde.
 // Non mostra mai chiavi o segreti.
 import { DateTime } from "luxon";
+import { checkToken, graphVersion } from "../../lib/whatsapp.mjs";
 import { getClient } from "../../config/clients/index.mjs";
 import { calendarMode, getBusy, explainCalendarError, privateKey, serviceAccountEmail, describePrivateKey, isPrivateKeyWellFormed } from "../../lib/calendar.mjs";
 
@@ -28,7 +29,16 @@ export default async (req) => {
       id_calendario_impostato: Boolean(calendarId),
       id_calendario_tipo: !calendarId ? "-" : calendarId.endsWith("@group.calendar.google.com") ? "calendario secondario" : calendarId.includes("@") ? "calendario principale (email)" : "formato insolito",
     },
+    whatsapp: {
+      token_impostato: Boolean((process.env.WHATSAPP_TOKEN ?? "").trim()),
+      verify_token_impostato: Boolean((process.env.WHATSAPP_VERIFY_TOKEN ?? "").trim()),
+      app_secret_impostato: Boolean((process.env.WHATSAPP_APP_SECRET ?? "").trim()),
+      versione_api: graphVersion(),
+      test_token: "-",
+    },
   };
+
+  if ((process.env.WHATSAPP_TOKEN ?? "").trim()) report.whatsapp.test_token = await checkToken();
 
   if (client) {
     try {

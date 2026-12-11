@@ -39,9 +39,13 @@ export default {
   // Tono e informazioni extra per il chatbot (indirizzo, telefono, regole...).
   tone: "cordiale, professionale e conciso; dai del tu solo se il cliente lo fa per primo",
   extraInfo: `Sede: Italia. Gli appuntamenti si svolgono in videochiamata; il link arriva via email o WhatsApp.
-Per urgenze il cliente può scrivere su WhatsApp dal pulsante verde del sito.`,
+Per urgenze il cliente può scrivere su WhatsApp (dal sito, pulsante verde).`,
 
   // Domini autorizzati a usare il widget (lascia [] per permettere tutti durante i test).
   allowedOrigins: [],
+
+  // WhatsApp: "Phone Number ID" del numero WhatsApp di questo cliente (Meta > WhatsApp > API Setup).
+  // Serve solo quando hai più clienti, ognuno col suo numero. Con un solo cliente puoi lasciarlo vuoto.
+  whatsappPhoneNumberId: "",
 
 };
