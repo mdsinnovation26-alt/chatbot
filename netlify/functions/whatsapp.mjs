@@ -28,7 +28,14 @@ export default async (req) => {
     console.error("WHATSAPP_APP_SECRET non impostato su Netlify: messaggio ignorato.");
     return text("ok"); // rispondiamo 200 per evitare che Meta continui a riprovare
   }
-  if (!isSignatureValid(raw, signature)) return text("Firma non valida", 401);
+  if (!isSignatureValid(raw, signature)) {
+    console.error(
+      signature
+        ? "Firma del messaggio non valida: WHATSAPP_APP_SECRET su Netlify non corrisponde alla Chiave segreta dell'app Meta."
+        : "Richiesta senza firma Meta: ignorata."
+    );
+    return text("Firma non valida", 401);
+  }
 
   let payload;
   try {
@@ -37,7 +44,9 @@ export default async (req) => {
     return text("JSON non valido", 400);
   }
   // Notifiche di consegna/lettura: nulla da fare.
-  if (!incomingMessages(payload).length) return text("ok");
+  const count = incomingMessages(payload).length;
+  if (!count) return text("ok");
+  console.log(`Webhook WhatsApp: ${count} messaggio/i ricevuto/i, li passo alla funzione in background.`);
 
   try {
     const res = await fetch(new URL("/api/whatsapp-worker", url.origin), {
