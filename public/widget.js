@@ -48,11 +48,21 @@
     ".me{background:" + color + ";color:#fff;align-self:flex-end}" +
     ".typing{opacity:.6;font-style:italic}" +
     "form{display:flex;border-top:1px solid #e3e6ea;padding:8px;gap:8px;background:#fff}" +
-    "input{flex:1;border:1px solid #d0d5db;border-radius:20px;padding:10px 14px;font-size:14px;outline:none}" +
+    "input{flex:1;min-width:0;border:1px solid #d0d5db;border-radius:20px;padding:10px 14px;font-size:16px;outline:none}" +
     "input:focus{border-color:" + color + "}" +
     "form button{border:0;background:" + color + ";color:#fff;border-radius:20px;padding:0 16px;cursor:pointer;font-size:14px}" +
     "form button:disabled{opacity:.5;cursor:default}" +
     ".foot{font-size:11px;color:#8a929c;text-align:center;padding:0 0 6px;background:#fff}" +
+    // Telefoni: la chat occupa tutto lo schermo e il pulsante tondo si nasconde mentre è aperta.
+    "@media (max-width:600px){" +
+    ".panel{position:fixed;inset:0;bottom:auto;width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;border-radius:0;box-shadow:none}" +
+    ".panel.open~.btn{display:none}" +
+    ".head{padding:14px 16px;padding-top:max(14px,env(safe-area-inset-top))}" +
+    ".head button{font-size:30px;padding:0 4px}" +
+    ".m{max-width:88%;font-size:15px}" +
+    "form{padding-bottom:max(8px,env(safe-area-inset-bottom))}" +
+    ".foot{padding-bottom:max(6px,env(safe-area-inset-bottom))}" +
+    "}" +
     "</style>" +
     '<div class="panel" role="dialog" aria-label="' + title + '">' +
     '<div class="head"><span></span><button type="button" aria-label="Chiudi">&times;</button></div>' +
@@ -70,6 +80,30 @@
   var input = root.querySelector("input");
   var sendBtn = root.querySelector("form button");
   root.querySelector(".head span").textContent = title;
+
+  function isPhone() { return window.matchMedia("(max-width: 600px)").matches; }
+
+  // Quando si apre la tastiera del telefono, la chat si restringe alla parte visibile
+  // dello schermo, così il campo di testo e l'ultimo messaggio restano in vista.
+  // Sul telefono blocchiamo lo scorrimento della pagina dietro la chat aperta.
+  var savedOverflow = null;
+  function lockPage(lock) {
+    var el = document.documentElement;
+    if (lock && isPhone() && savedOverflow === null) { savedOverflow = el.style.overflow; el.style.overflow = "hidden"; }
+    if (!lock && savedOverflow !== null) { el.style.overflow = savedOverflow; savedOverflow = null; }
+  }
+
+  function fitToKeyboard() {
+    var vv = window.visualViewport;
+    if (!isPhone() || !vv) { panel.style.height = ""; panel.style.top = ""; return; }
+    panel.style.height = vv.height + "px";
+    panel.style.top = vv.offsetTop + "px";
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", fitToKeyboard);
+    window.visualViewport.addEventListener("scroll", fitToKeyboard);
+  }
 
   function add(role, text, cls) {
     var div = document.createElement("div");
@@ -92,10 +126,17 @@
 
   root.querySelector(".btn").addEventListener("click", function () {
     panel.classList.toggle("open");
-    if (panel.classList.contains("open")) { render(); input.focus(); }
+    if (panel.classList.contains("open")) {
+      render();
+      // Sul telefono non apriamo subito la tastiera: coprirebbe i messaggi.
+      if (!isPhone()) input.focus();
+      fitToKeyboard();
+    }
+    lockPage(panel.classList.contains("open"));
   });
   root.querySelector(".head button").addEventListener("click", function () {
     panel.classList.remove("open");
+    lockPage(false);
   });
 
   form.addEventListener("submit", function (e) {
@@ -128,7 +169,7 @@
         save();
         add("assistant", "Connessione non riuscita, riprova tra poco.");
       })
-      .finally(function () { sendBtn.disabled = false; input.focus(); });
+      .finally(function () { sendBtn.disabled = false; if (!isPhone()) input.focus(); });
   });
   }
 
